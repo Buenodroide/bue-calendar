@@ -2,7 +2,7 @@
 // Guarda a tela do app (HTML, CSS, JS e ícones) para abrir sem internet.
 // Os dados da planilha ficam guardados pelo próprio app, no aparelho.
 // Ao mudar qualquer arquivo da tela, aumente a versão abaixo (v3, v4...).
-const VERSAO = 'bue-v2';
+const VERSAO = 'bue-v3';
 const CASCA = ['./', 'index.html', 'app.css', 'app.js', 'legado.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 

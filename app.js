@@ -192,6 +192,21 @@ function mostrarConflito() {
 }
 function proximoConflito() { fecharModal(); S.conflitos.shift(); render(); if (S.conflitos.length) mostrarConflito(); }
 
+// ===================== instalar o app =====================
+// Só em smartphones e tablets, e só se o app ainda não estiver instalado.
+const UA = navigator.userAgent || '';
+const EH_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const EH_ANDROID = /Android/i.test(UA);
+const EH_MOVEL = EH_IOS || EH_ANDROID;
+const JA_INSTALADO = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+let pedidoInstalar = null;                       // evento do Android/Chrome que abre a instalação
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; render(); });
+window.addEventListener('appinstalled', () => {
+  pedidoInstalar = null; render();
+  modal('App instalado', ['O Bue Calendar foi adicionado à tela de início. Abra pelo ícone para usar em tela cheia, inclusive sem internet.']);
+});
+const mostrarInstalar = () => EH_MOVEL && !JA_INSTALADO();
+
 // ===================== conexão =====================
 let tentativa = null;
 function agendarTentativa() {
@@ -293,6 +308,8 @@ function telaLogin() {
     <button class="btn b1" data-a="entrar">Entrar</button>
     <div class="row" style="color:#8A93A3;font-size:12px;flex-wrap:nowrap"><span style="flex:1;height:1px;background:#E3E7EE"></span>ou<span style="flex:1;height:1px;background:#E3E7EE"></span></div>
     <button class="btn b2" data-a="observador">Acesso como observador</button>
+    ${mostrarInstalar() ? `<button class="btn b2" data-a="instalar" style="display:flex;align-items:center;justify-content:center;gap:8px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><rect x="4" y="17" width="16" height="4" rx="1"/></svg>Instalar app</button>` : ''}
     <div class="muted" style="text-align:center;font-size:12px">O observador vê o calendário completo, mas não altera nada.</div>
     ${S.offline ? '<div class="faixa off" style="font-size:12px">Sem internet: o observador vê os dados salvos neste aparelho. Para entrar com um usuário, é preciso estar conectado.</div>' : ''}
   </div></div>`;
@@ -553,6 +570,29 @@ const A = {
     proximoConflito();
   },
   conflitoPlanilha() { proximoConflito(); },
+  async instalar() {
+    if (pedidoInstalar) {                                  // Android (Chrome, Edge, Samsung Internet)
+      const p = pedidoInstalar; pedidoInstalar = null;
+      p.prompt();
+      try { const r = await p.userChoice; if (r && r.outcome !== 'accepted') pedidoInstalar = p; } catch (e) {}
+      return render();
+    }
+    const icoComp = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#174EA6" stroke-width="2" style="vertical-align:-3px" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/></svg>';
+    if (EH_IOS) {                                          // iPhone/iPad: a Apple não permite instalar por botão
+      return modal('Instalar no iPhone ou iPad', [
+        'A Apple não deixa um site instalar o app sozinho. São só 3 toques:',
+        `<b>1.</b> Toque em <b>Compartilhar</b> ${icoComp} (na barra do Safari, embaixo ou em cima).`,
+        '<b>2.</b> Role as opções e toque em <b>Adicionar à Tela de Início</b>.',
+        '<b>3.</b> Toque em <b>Adicionar</b>. O ícone do Bue Calendar aparece na tela de início.',
+        '<span class="muted">Se não encontrar a opção, abra este endereço no Safari.</span>'], { botao: 'Entendi' });
+    }
+    modal('Instalar no Android', [                         // navegador não ofereceu a instalação automática
+      'Este navegador não abriu a instalação automática. Faça assim:',
+      '<b>1.</b> Toque no menu <b>⋮</b> do navegador (canto superior direito).',
+      '<b>2.</b> Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.',
+      '<b>3.</b> Confirme. O ícone do Bue Calendar aparece na tela inicial.',
+      '<span class="muted">Se não aparecer a opção, abra este endereço no Google Chrome.</span>'], { botao: 'Entendi' });
+  },
   ajuda() {
     modal('Instruções de uso', [
       '<b>Calendário:</b> abre no dia de hoje. Toque num dia para ver os eventos. Use "Mês" no celular.',
