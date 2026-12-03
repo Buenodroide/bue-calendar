@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bue Calendar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#174EA6">
+<meta name="description" content="Calendário Familiar">
+
+<!-- Instalação no celular -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bue Calendar">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+
+<style>
+  html, body { margin: 0; height: 100%; background: #174EA6; overflow: hidden; }
+  /* Área do app, respeitando o entalhe/câmera do iPhone */
+  #app {
+    position: fixed;
+    top: env(safe-area-inset-top, 0); bottom: 0; left: 0; right: 0;
+    width: 100%; height: calc(100% - env(safe-area-inset-top, 0px));
+    border: 0; background: #F4F6FA;
+  }
+  #abertura, #offline {
+    position: fixed; inset: 0; display: flex; flex-direction: column; gap: 18px;
+    align-items: center; justify-content: center; background: #174EA6; color: #fff;
+    font: 600 17px system-ui, -apple-system, sans-serif; text-align: center; padding: 24px;
+    transition: opacity .3s;
+  }
+  #abertura img { width: 96px; height: 96px; border-radius: 22px; }
+  #offline { display: none; }
+  #offline button {
+    font: 600 15px system-ui, sans-serif; color: #174EA6; background: #fff; border: 0;
+    border-radius: 10px; padding: 12px 22px; min-height: 44px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <!--
+    ==========================================================
+    COLE AQUI o link do app (Implantar → Gerenciar implantações),
+    o que termina em /exec. Ex.: https://script.google.com/macros/s/AKfy.../exec
+    ==========================================================
+  -->
+  <iframe id="app" title="Bue Calendar" allow="clipboard-write"></iframe>
+
+  <div id="abertura">
+    <img src="icons/icon-192.png" alt="">
+    <div>Bue Calendar</div>
+  </div>
+
+  <div id="offline">
+    <div>Sem conexão com a internet.</div>
+    <div style="font-weight:400;font-size:15px;opacity:.85">O Bue Calendar precisa de internet para ler a planilha.</div>
+    <button onclick="location.reload()">Tentar de novo</button>
+  </div>
+
+<script>
+  const APP_URL = 'https://script.google.com/macros/s/AKfycbziTDYez-Ch8_rJBdIYv4BmwlcjV5eiiitWOCk0Fj9gD_kmSeHEnPL2yjDDArfRXNA/exec';
+
+  const frame = document.getElementById('app');
+  const abertura = document.getElementById('abertura');
+
+  function esconderAbertura() {
+    abertura.style.opacity = '0';
+    setTimeout(() => abertura.remove(), 300);
+  }
+
+  if (!navigator.onLine) {
+    document.getElementById('offline').style.display = 'flex';
+    abertura.remove();
+  } else {
+    frame.addEventListener('load', esconderAbertura);
+    setTimeout(esconderAbertura, 8000); // não deixa a tela de abertura presa
+    frame.src = APP_URL;
+  }
+
+  window.addEventListener('offline', () => { document.getElementById('offline').style.display = 'flex'; });
+  window.addEventListener('online', () => location.reload());
+
+  // Necessário para o Android oferecer "Instalar app"
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>

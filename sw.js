@@ -1,8 +1,9 @@
 // Service worker do Bue Calendar.
-// Guarda só a "casca" (página de entrada e ícones). Os dados vêm sempre da planilha.
-// Ao trocar o ícone ou estes arquivos, aumente a versão abaixo (v2, v3...).
-const VERSAO = 'bue-v1';
-const CASCA = ['./', 'index.html', 'manifest.webmanifest',
+// Guarda a tela do app (HTML, CSS, JS e ícones) para abrir sem internet.
+// Os dados da planilha ficam guardados pelo próprio app, no aparelho.
+// Ao mudar qualquer arquivo da tela, aumente a versão abaixo (v3, v4...).
+const VERSAO = 'bue-v2';
+const CASCA = ['./', 'index.html', 'app.css', 'app.js', 'legado.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
@@ -15,13 +16,19 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
-// Rede primeiro; se estiver sem internet, usa a cópia guardada da casca.
+// Rede primeiro (até 4 s), para pegar sempre a versão mais nova da tela;
+// sem internet, usa a cópia guardada.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const daRede = fetch(e.request).then(r => {
+    if (r.ok) { const copia = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, copia)); }
+    return r;
+  });
+  const limite = new Promise((_, nao) => setTimeout(() => nao(new Error('lento')), 4000));
   e.respondWith(
-    fetch(e.request)
-      .then(r => { const copia = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, copia)); return r; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
+    Promise.race([daRede, limite])
+      .catch(() => caches.match(e.request, { ignoreSearch: true })
+        .then(r => r || daRede.catch(() => caches.match('index.html'))))
   );
 });
