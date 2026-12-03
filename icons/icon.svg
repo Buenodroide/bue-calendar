@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ícone provisório do Bue Calendar. Substitua este desenho quando tiver o definitivo. -->
+  <rect width="512" height="512" fill="#174EA6"/>
+  <!-- folha do calendário (dentro da área segura de 60% do centro) -->
+  <rect x="136" y="150" width="240" height="220" rx="28" fill="#FFFFFF"/>
+  <path d="M136 178a28 28 0 0 1 28-28h184a28 28 0 0 1 28 28v34H136z" fill="#D8E3F7"/>
+  <rect x="190" y="124" width="22" height="58" rx="11" fill="#FFFFFF"/>
+  <rect x="300" y="124" width="22" height="58" rx="11" fill="#FFFFFF"/>
+  <!-- dias -->
+  <g fill="#C9D4E8">
+    <rect x="166" y="236" width="38" height="30" rx="7"/><rect x="218" y="236" width="38" height="30" rx="7"/>
+    <rect x="270" y="236" width="38" height="30" rx="7"/><rect x="166" y="282" width="38" height="30" rx="7"/>
+    <rect x="270" y="282" width="38" height="30" rx="7"/><rect x="322" y="282" width="24" height="30" rx="7"/>
+    <rect x="166" y="328" width="38" height="24" rx="7"/><rect x="218" y="328" width="38" height="24" rx="7"/>
+  </g>
+  <!-- dias marcados nas cores das categorias -->
+  <rect x="322" y="236" width="24" height="30" rx="7" fill="#F28C3A"/>
+  <rect x="218" y="282" width="38" height="30" rx="7" fill="#174EA6"/>
+  <rect x="270" y="328" width="38" height="24" rx="7" fill="#2BB5A0"/>
+</svg>
