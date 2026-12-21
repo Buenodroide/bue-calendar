@@ -363,15 +363,16 @@ function telaCal() {
          ${cab(false)}<div class="wk">${diasHtml(ano, mi, mapa, false)}</div></div>`).join('')}</div>`;
   const sd = PARSE(S.sel), evs = sd.getFullYear() === ano && mapa[S.sel] ? mapa[S.sel].evs : [];
   const pode = papel() !== 'obs';
+  const legenda = `<div class="row" style="gap:6px;font-size:12px">${LISTAS().map(l => `<span class="chip" style="background:${l.hex};color:${FG(l.hex)}">${esc(l.nome)}</span>`).join('')}
+        <span class="chip" style="background:${MISTA()};color:${FG(MISTA())}">Mais de uma lista</span>
+        <span class="row" style="gap:6px;color:#3C4657"><span style="width:8px;height:8px;border-radius:50%;background:#C21F1F;display:inline-block"></span>Conflito na mesma lista</span></div>`;
   return `<div class="row" style="align-items:flex-start;gap:16px">
     <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px">
       <div class="row"><button class="tab ${S.modo === 'ano' ? 'on' : ''}" data-a="modo" data-v="ano">Ano inteiro</button>
         <button class="tab ${S.modo === 'mes' ? 'on' : ''}" data-a="modo" data-v="mes">Mês</button>
         <button class="btn b2" style="margin-left:auto" data-a="hoje">Hoje</button></div>
       ${grade}
-      <div class="row" style="gap:6px;font-size:12px">${LISTAS().map(l => `<span class="chip" style="background:${l.hex};color:${FG(l.hex)}">${esc(l.nome)}</span>`).join('')}
-        <span class="chip" style="background:${MISTA()};color:${FG(MISTA())}">Mais de uma lista</span>
-        <span class="row" style="gap:6px;color:#3C4657"><span style="width:8px;height:8px;border-radius:50%;background:#C21F1F;display:inline-block"></span>Conflito na mesma lista</span></div>
+      ${pode ? '' : legenda}
     </div>
     ${S.diaAberto ? `<aside class="card diasel" style="flex:1 1 300px;display:flex;flex-direction:column;gap:12px">
       <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
@@ -395,6 +396,7 @@ function telaCal() {
               <button class="bm menos" data-a="diaExcluir" data-v="${e.catId}|${e.key}" aria-label="Excluir ${esc(e.desc)}" title="Excluir">−</button>` : ''}
           </div>`).join('')
         : (S.diaForm ? '' : '<div class="muted" style="font-size:14px">Nenhum evento neste dia.</div>')}
+      ${pode ? `<div style="border-top:1px solid #EDF0F4;padding-top:12px">${legenda}</div>` : ''}
     </aside>` : ''}
   </div>`;
 }
@@ -673,22 +675,38 @@ const A = {
   diaCancelar() { S.diaForm = null; render(); },
   diaSalvar() {
     const f = S.diaForm, novo = lerFormEvento('d'); if (!novo) return;
+    const ano = anoDoEvento(novo);
     if (f.modo === 'novo') {
+      if (ano !== S.ano && !S.anos.includes(ano)) return avisoAnoInexistente(ano);
       const cat = $('dLista').value; S.ultimaLista = cat; S.diaForm = null;
-      return gravarEvento(S.ano, cat, null, novo);
+      return gravarEvento(ano, cat, null, novo);             // vai para a aba do ano da data
+    }
+    if (ano !== S.ano) {                                     // mudar de ano = outra aba da planilha
+      if (!S.anos.includes(ano)) return avisoAnoInexistente(ano);
+      return modal('Evento em outro ano', [`Para levar este evento para ${ano}, toque em <b>Duplicar</b> e depois exclua o original.`], { botao: 'Entendi' });
     }
     S.diaForm = null;
     gravarEvento(S.ano, f.cat, f.key, novo);
   },
   diaDuplicar() {
     const f = S.diaForm, novo = lerFormEvento('d'); if (!novo) return;
+    const ano = anoDoEvento(novo);
+    if (ano !== S.ano && !S.anos.includes(ano)) return avisoAnoInexistente(ano);
     S.diaForm = null;
-    gravarEvento(S.ano, f.cat, null, novo);                  // cópia: evento novo na mesma lista
+    gravarEvento(ano, f.cat, null, novo);                    // cópia: evento novo na mesma lista, na aba do ano da data
   },
   diaExcluir(v) { const [cat, key] = v.split('|'); confirmarExclusao(S.ano, cat, key, () => { S.diaForm = null; }); },
 };
 
 // ===================== gravar e excluir eventos (Listas e cartão do dia) =====================
+const anoDoEvento = novo => novo.ini ? Number(novo.ini.slice(0, 4)) : S.ano;
+function avisoAnoInexistente(ano) {
+  if (ano === S.ano + 1) {
+    return modal(`O ano ${ano} ainda não foi criado`, [`Para incluir eventos em ${ano}, use <b>Planejar próximo ano</b>: lá você cria ${ano} e leva os eventos que quiser.`],
+      { acaoLabel: 'Ir para Planejar', acao: () => { S.diaForm = null; A.tab('plan'); } });
+  }
+  modal(`O ano ${ano} ainda não foi criado`, [`Crie os anos em sequência pela aba <b>Planejar próximo ano</b> e depois inclua o evento em ${ano}.`], { botao: 'Entendi' });
+}
 function lerFormEvento(p) {
   const ini = $(p + 'Ini').value, fim = $(p + 'Fim').value, desc = $(p + 'Desc').value.trim();
   if (!desc) { modal('Falta a descrição', ['Informe a descrição do evento.']); return null; }
