@@ -39,7 +39,7 @@ const S = {
   dados: {}, listas: [], corMistaPadrao: 265, le: null, tab: 'cal', modo: window.innerWidth < 720 ? 'mes' : 'ano', mes: hoje.getMonth(), sel: HOJE,
   edit: null, plano: {}, agenda: null, users: null, verSenhas: false, uEdit: null,
   login: { erro: '', ver: false },
-  offline: false, quando: null, conflitos: [],
+  offline: false, quando: null, conflitos: [], diaAberto: false, diaForm: null, ultimaLista: null,
 };
 const papel = () => S.obs ? 'obs' : S.sess ? S.sess.papel : null;
 const token = () => S.sess ? S.sess.token : null;
@@ -325,7 +325,8 @@ function mapaDias(ano) {
       if (dt.getFullYear() !== ano) continue;
       const key = TOISO(dt), o = mapa[key] || (mapa[key] = { cnt: {}, evs: [] });
       o.cnt[l.id] = (o.cnt[l.id] || 0) + 1;
-      o.evs.push({ cat: l.nome, hex: l.hex, desc: it.desc, periodo: fmtPer(it, ano) });
+      o.evs.push({ cat: l.nome, catId: l.id, key: it.linha != null ? String(it.linha) : 'q' + it.qid, pend: !!it.pend,
+        hex: l.hex, desc: it.desc, ini: it.ini, fim: it.fim, periodo: fmtPer(it, ano) });
     }
   }));
   return mapa;
@@ -361,25 +362,62 @@ function telaCal() {
          <button data-a="abrirMes" data-v="${mi}" style="border:0;background:none;padding:0;font:700 13px Inter,sans-serif;margin-bottom:8px;cursor:pointer;color:#1F2633">${n}</button>
          ${cab(false)}<div class="wk">${diasHtml(ano, mi, mapa, false)}</div></div>`).join('')}</div>`;
   const sd = PARSE(S.sel), evs = sd.getFullYear() === ano && mapa[S.sel] ? mapa[S.sel].evs : [];
+  const pode = papel() !== 'obs';
   return `<div class="row" style="align-items:flex-start;gap:16px">
     <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px">
       <div class="row"><button class="tab ${S.modo === 'ano' ? 'on' : ''}" data-a="modo" data-v="ano">Ano inteiro</button>
         <button class="tab ${S.modo === 'mes' ? 'on' : ''}" data-a="modo" data-v="mes">Mês</button>
         <button class="btn b2" style="margin-left:auto" data-a="hoje">Hoje</button></div>
       ${grade}
+      <div class="row" style="gap:6px;font-size:12px">${LISTAS().map(l => `<span class="chip" style="background:${l.hex};color:${FG(l.hex)}">${esc(l.nome)}</span>`).join('')}
+        <span class="chip" style="background:${MISTA()};color:${FG(MISTA())}">Mais de uma lista</span>
+        <span class="row" style="gap:6px;color:#3C4657"><span style="width:8px;height:8px;border-radius:50%;background:#C21F1F;display:inline-block"></span>Conflito na mesma lista</span></div>
     </div>
-    <aside class="card diasel" style="flex:1 1 280px;display:flex;flex-direction:column;gap:12px">
-      <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">${S.sel === HOJE ? 'Hoje' : 'Dia selecionado'}</div>
-      <div style="font-size:22px;font-weight:700">${P2(sd.getDate())} de ${NOMES[sd.getMonth()].toLowerCase()} de ${sd.getFullYear()}</div>
-      ${evs.length ? evs.map(e => `<div class="ev"><span class="chip" style="align-self:flex-start;background:${e.hex};color:${FG(e.hex)}">${esc(e.cat)}</span>
-          <span style="font-size:14px;font-weight:600">${esc(e.desc)}</span><span class="muted" style="font-size:12px">${e.periodo}</span></div>`).join('')
-        : '<div class="muted" style="font-size:14px">Nenhum evento neste dia.</div>'}
-      <div style="border-top:1px solid #EDF0F4;padding-top:12px;display:flex;flex-direction:column;gap:6px;font-size:12px">
-        <div class="row" style="gap:4px">${LISTAS().map(l => `<span class="chip" style="background:${l.hex};color:${FG(l.hex)}">${esc(l.nome)}</span>`).join('')}
-          <span class="chip" style="background:${MISTA()};color:${FG(MISTA())}">Mais de uma lista</span></div>
-        <div class="row" style="gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:#C21F1F;display:inline-block"></span>Conflito na mesma lista</div>
+    ${S.diaAberto ? `<aside class="card diasel" style="flex:1 1 300px;display:flex;flex-direction:column;gap:12px">
+      <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+        <div style="flex:1;min-width:0">
+          <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">${S.sel === HOJE ? 'Hoje' : 'Dia selecionado'}</div>
+          <div style="font-size:21px;font-weight:700">${P2(sd.getDate())} de ${NOMES[sd.getMonth()].toLowerCase()} de ${sd.getFullYear()}</div>
+        </div>
+        ${pode ? '<button class="bx verde" data-a="diaNovo" aria-label="Incluir evento neste dia" title="Incluir evento neste dia">+</button>' : ''}
+        <button class="bx verm" data-a="fecharDia" aria-label="Fechar o cartão do dia" title="Fechar">×</button>
       </div>
-    </aside></div>`;
+      ${S.diaForm && S.diaForm.modo === 'novo' ? formDia(null) : ''}
+      ${evs.length ? evs.map(e => S.diaForm && S.diaForm.modo === 'editar' && S.diaForm.cat === e.catId && S.diaForm.key === e.key
+          ? formDia(e)
+          : `<div class="ev" style="flex-direction:row;align-items:flex-start;gap:8px">
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+              <span class="chip" style="align-self:flex-start;background:${e.hex};color:${FG(e.hex)}">${esc(e.cat)}</span>
+              <span style="font-size:14px;font-weight:600">${esc(e.desc)}</span><span class="muted" style="font-size:12px">${e.periodo}</span>
+              ${e.pend ? '<span class="chip" style="align-self:flex-start;background:#FFF3D6;color:#8A5A00">aguardando envio</span>' : ''}
+            </div>
+            ${pode ? `<button class="bm" data-a="diaEditar" data-v="${e.catId}|${e.key}" aria-label="Editar ou duplicar ${esc(e.desc)}" title="Editar ou duplicar">${ICON_EDIT}</button>
+              <button class="bm menos" data-a="diaExcluir" data-v="${e.catId}|${e.key}" aria-label="Excluir ${esc(e.desc)}" title="Excluir">−</button>` : ''}
+          </div>`).join('')
+        : (S.diaForm ? '' : '<div class="muted" style="font-size:14px">Nenhum evento neste dia.</div>')}
+    </aside>` : ''}
+  </div>`;
+}
+
+/** Formulário do cartão do dia: mesmos campos da inclusão nas Listas. e = null para evento novo. */
+function formDia(e) {
+  const novo = !e, d = novo ? { desc: '', ini: S.sel, fim: S.sel } : e;
+  const padrao = S.ultimaLista && S.listas.some(l => l.id === S.ultimaLista) ? S.ultimaLista
+    : (S.listas.find(l => !l.feriados) || S.listas[0] || {}).id;
+  return `<div class="ev" style="gap:8px;border:2px solid ${novo ? '#1E8E3E' : '#174EA6'}">
+    <div style="font-size:14px;font-weight:700">${novo ? 'Novo evento' : 'Editar ou duplicar evento'}</div>
+    ${novo ? `<label class="lbl" style="flex:none">Lista<select id="dLista" class="inp">${S.listas.map(l => `<option value="${l.id}" ${l.id === padrao ? 'selected' : ''}>${esc(l.nome)}</option>`).join('')}</select></label>`
+           : `<span class="chip" style="align-self:flex-start;background:${e.hex};color:${FG(e.hex)}">${esc(e.cat)}</span>`}
+    <label class="lbl" style="flex:none">Descrição<input id="dDesc" class="inp" value="${esc(d.desc)}"></label>
+    <div class="row"><label class="lbl">Início<input id="dIni" class="inp" type="date" value="${d.ini || ''}"></label>
+      <label class="lbl">Fim<input id="dFim" class="inp" type="date" value="${d.fim || ''}"></label></div>
+    <div class="row">
+      <button class="btn b1" data-a="diaSalvar">Salvar</button>
+      ${novo ? '' : '<button class="btn b2" data-a="diaDuplicar" title="Cria uma cópia com os dados do formulário">Duplicar</button>'}
+      <button class="btn b2" data-a="diaCancelar">Cancelar</button>
+    </div>
+    ${novo ? '' : '<div class="muted" style="font-size:12px">Para duplicar em outra data, mude as datas e toque em Duplicar: o evento original fica como está.</div>'}
+  </div>`;
 }
 
 // ---------- listas ----------
@@ -595,7 +633,7 @@ const A = {
   },
   ajuda() {
     modal('Instruções de uso', [
-      '<b>Calendário:</b> abre no dia de hoje. Toque num dia para ver os eventos. Use "Mês" no celular.',
+      '<b>Calendário:</b> toque num dia para abrir o cartão do dia, com os eventos. No cartão: <b>+</b> inclui um evento nessa data, o lápis edita ou duplica, <b>−</b> exclui e <b>×</b> fecha o cartão. Tudo vale também para as Listas. Use "Mês" no celular.',
       '<b>Listas:</b> toque no lápis de um item para editar datas e descrição, ou em "+ Novo". O lápis ao lado do título da lista muda o nome e a cor; "+ Nova lista" cria outra lista.',
       '<b>Engrenagem:</b> escolha a cor dos dias com mais de uma lista. Vale só para você.',
       '<b>Planejar próximo ano:</b> marque "Levar" e, se quiser, "Com datas". Eventos já existentes no ano seguinte não são copiados.',
@@ -603,29 +641,62 @@ const A = {
       '<b>Observador:</b> vê apenas o calendário. <b>Usuários:</b> só o Admin gerencia.'], { botao: 'OK' });
   },
   async tab(v) {
-    S.tab = v; S.edit = null; S.le = null; render();
+    S.tab = v; S.edit = null; S.le = null; S.diaForm = null; render();
     try {
       if (v === 'plan' && S.anos.includes(S.ano + 1)) { await carregarAno(S.ano + 1); render(); }
       if (v === 'agenda') { S.agenda = null; render(); S.agenda = await api('apiPreviaAgenda', token()); render(); }
       if (v === 'users') { S.users = await api('apiUsuarios', token()); render(); }
     } catch (e) { erro(e); }
   },
-  dia(v) { S.sel = v; S.mes = PARSE(v).getMonth(); render(); },
+  dia(v) { if (S.sel !== v) S.diaForm = null; S.sel = v; S.mes = PARSE(v).getMonth(); S.diaAberto = true; render(); },
   modo(v) { S.modo = v; render(); },
   mes(v) { S.mes = (S.mes + Number(v) + 12) % 12; render(); },
   abrirMes(v) { S.modo = 'mes'; S.mes = Number(v); render(); },
-  async hoje() { S.sel = HOJE; S.mes = hoje.getMonth(); if (S.anos.includes(S.anoAtual) && S.ano !== S.anoAtual) { S.ano = S.anoAtual; await carregarAno(S.ano); } render(); },
+  async hoje() { S.sel = HOJE; S.mes = hoje.getMonth(); S.diaAberto = true; S.diaForm = null; if (S.anos.includes(S.anoAtual) && S.ano !== S.anoAtual) { S.ano = S.anoAtual; await carregarAno(S.ano); } render(); },
   novo(v) { S.edit = { cat: v, key: null }; render(); $('fDesc').focus(); },
   editar(v) { const [cat, key] = v.split('|'); S.edit = { cat, key }; render(); },
   cancelarItem() { S.edit = null; render(); },
   salvarItem() {
-    const { cat, key } = S.edit, ano = S.ano;
-    const ini = $('fIni').value, fim = $('fFim').value, desc = $('fDesc').value.trim();
-    if (!desc) return modal('Falta a descrição', ['Informe a descrição do evento.']);
-    if (ini && fim && fim < ini) return modal('Datas inválidas', ['O fim não pode ser anterior ao início.']);
-    const novo = { ini: ini || fim, fim: fim || ini, desc };
-    const fila = lerFila();
+    const { cat, key } = S.edit;
+    const novo = lerFormEvento('f'); if (!novo) return;
     S.edit = null;
+    gravarEvento(S.ano, cat, key, novo);
+  },
+  excluirItem() {
+    const { cat, key } = S.edit;
+    confirmarExclusao(S.ano, cat, key, () => { S.edit = null; });
+  },
+  // ----- cartão do dia -----
+  fecharDia() { S.diaAberto = false; S.diaForm = null; render(); },
+  diaNovo() { S.diaForm = { modo: 'novo' }; render(); const d = $('dDesc'); if (d && d.focus) d.focus(); },
+  diaEditar(v) { const [cat, key] = v.split('|'); S.diaForm = { modo: 'editar', cat, key }; render(); },
+  diaCancelar() { S.diaForm = null; render(); },
+  diaSalvar() {
+    const f = S.diaForm, novo = lerFormEvento('d'); if (!novo) return;
+    if (f.modo === 'novo') {
+      const cat = $('dLista').value; S.ultimaLista = cat; S.diaForm = null;
+      return gravarEvento(S.ano, cat, null, novo);
+    }
+    S.diaForm = null;
+    gravarEvento(S.ano, f.cat, f.key, novo);
+  },
+  diaDuplicar() {
+    const f = S.diaForm, novo = lerFormEvento('d'); if (!novo) return;
+    S.diaForm = null;
+    gravarEvento(S.ano, f.cat, null, novo);                  // cópia: evento novo na mesma lista
+  },
+  diaExcluir(v) { const [cat, key] = v.split('|'); confirmarExclusao(S.ano, cat, key, () => { S.diaForm = null; }); },
+};
+
+// ===================== gravar e excluir eventos (Listas e cartão do dia) =====================
+function lerFormEvento(p) {
+  const ini = $(p + 'Ini').value, fim = $(p + 'Fim').value, desc = $(p + 'Desc').value.trim();
+  if (!desc) { modal('Falta a descrição', ['Informe a descrição do evento.']); return null; }
+  if (ini && fim && fim < ini) { modal('Datas inválidas', ['O fim não pode ser anterior ao início.']); return null; }
+  return { ini: ini || fim, fim: fim || ini, desc };
+}
+function gravarEvento(ano, cat, key, novo) {
+    const fila = lerFila();
     if (key === null) return enfileirar({ tipo: 'salvar', ano, cat, linha: null, base: null, novo });
     if (key[0] === 'q') {                                  // evento novo ainda não enviado
       const op = fila.find(o => o.qid === key.slice(1));
@@ -637,11 +708,12 @@ const A = {
     if (pend) { pend.novo = novo; gravarFila(fila); render(); if (!S.offline) enviarFila(); return; }
     const real = S.dados[ano].listas[cat].find(x => x.linha === linha);
     enfileirar({ tipo: 'salvar', ano, cat, linha, base: { ini: real.ini, fim: real.fim, desc: real.desc }, novo });
-  },
-  excluirItem() {
-    const { cat, key } = S.edit, ano = S.ano, it = V(ano).listas[cat].find(x => (x.linha != null ? String(x.linha) : 'q' + x.qid) === key);
-    modal('Excluir evento?', [esc(it.desc) + ' será removido da planilha.'], { acaoLabel: 'Excluir', acao: () => {
-      S.edit = null;
+}
+function confirmarExclusao(ano, cat, key, depois) {
+    const it = V(ano).listas[cat].find(x => (x.linha != null ? String(x.linha) : 'q' + x.qid) === key);
+    const lista = (S.listas.find(l => l.id === cat) || {}).nome || '';
+    modal('Excluir evento?', [`<b>${esc(it.desc)}</b> (${esc(fmtPer(it, ano))}) será removido da lista ${esc(lista)} e da planilha.`], { acaoLabel: 'Excluir', acao: () => {
+      if (depois) depois();
       let fila = lerFila();
       if (key[0] === 'q') { gravarFila(fila.filter(o => o.qid !== key.slice(1))); return render(); }
       const linha = Number(key);
@@ -650,7 +722,9 @@ const A = {
       const real = S.dados[ano].listas[cat].find(x => x.linha === linha);
       enfileirar({ tipo: 'excluir', ano, cat, linha, base: { ini: real.ini, fim: real.fim, desc: real.desc } });
     } });
-  },
+}
+
+Object.assign(A, {
   copiar() {
     const prox = S.ano + 1, sel = itensPlano().filter(p => p.s.levar && !p.existe);
     const dup = itensPlano().filter(p => p.s.levar && p.existe);
@@ -762,7 +836,7 @@ const A = {
     const nome = $('nNome').value, senha = $('nSenha').value;
     try { S.users = await api('apiSalvarUsuario', token(), null, nome, senha); render(); modal('Usuário criado', [esc(nome.trim()) + ' já pode entrar com a senha definida.']); } catch (e) { erro(e); }
   },
-};
+});
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');

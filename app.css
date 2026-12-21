@@ -54,3 +54,8 @@ label.chk input{width:20px;height:20px}
 .faixa{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-radius:12px;padding:10px 14px;font-size:14px}
 .faixa.off{background:#FFF3D6;border:1px solid #F1D79A;color:#6B4700}
 .faixa.on{background:#E8F0FD;border:1px solid #C9D4E8;color:#174EA6}
+.bx{width:44px;height:44px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font:700 24px/1 Inter,sans-serif;padding:0;flex:none}
+.bx.verm{border:2px solid #D93025;color:#D93025}.bx.verde{border:2px solid #1E8E3E;color:#1E8E3E}
+.bx:hover{filter:brightness(.96)}
+.bm{width:40px;height:40px;border-radius:8px;background:#fff;border:1px solid #C9D4E8;color:#3C4657;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0;font:700 22px/1 Inter,sans-serif}
+.bm.menos{border-color:#F0C7C7;color:#A11B1B}
