@@ -2,7 +2,7 @@
 // Guarda a tela do app (HTML, CSS, JS e ícones) para abrir sem internet.
 // Os dados da planilha ficam guardados pelo próprio app, no aparelho.
 // Ao mudar qualquer arquivo da tela, aumente a versão abaixo (v3, v4...).
-const VERSAO = 'bue-v5';
+const VERSAO = 'bue-v6';
 const CASCA = ['./', 'index.html', 'app.css', 'app.js', 'legado.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 
@@ -12,7 +12,8 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k))))
+    // apaga só caches antigos do Bue Calendar (o Bue Planner usa o mesmo endereço base)
+    .then(ks => Promise.all(ks.filter(k => k.startsWith('bue-v') && k !== VERSAO).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
